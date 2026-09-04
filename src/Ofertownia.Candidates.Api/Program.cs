@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dapper;
 using Npgsql;
+using Ofertownia.Candidates.Api.Endpoints;
+using Ofertownia.Candidates.Api.Handlers;
 using Ofertownia.Candidates.Api.Http;
 using Ofertownia.Candidates.Database;
 
@@ -21,12 +23,16 @@ builder.Services.AddSingleton(sp =>
     NpgsqlDataSource.Create(sp.GetRequiredService<IConfiguration>().GetDatabaseConnectionString()));
 builder.Services.AddDatabaseMigrations();
 
+builder.Services.AddScoped<HealthHandler>();
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 app.Services.MigrateDatabase();
+
+app.MapHealthEndpoints();
 
 app.Run();
 
