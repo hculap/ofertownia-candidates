@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Ofertownia.Candidates.ApiTests.Clients;
+using Ofertownia.Candidates.ApiTests.Steps;
 
 namespace Ofertownia.Candidates.ApiTests.Infrastructure;
 
@@ -14,6 +15,7 @@ public abstract class ApiTestBase
 {
     protected ApiFactory Factory { get; private set; } = null!;
     protected CandidatesApiClient Api { get; private set; } = null!;
+    protected CandidateSteps Candidates { get; private set; } = null!;
     protected FakeTimeProvider Time => Factory.Time;
     protected NpgsqlDataSource Database => Factory.Services.GetRequiredService<NpgsqlDataSource>();
 
@@ -22,6 +24,7 @@ public abstract class ApiTestBase
     {
         Factory = new ApiFactory();
         Api = new CandidatesApiClient(Factory.CreateClient());
+        Candidates = new CandidateSteps(Database, Time);
         await TruncateAllTablesAsync();
     }
 

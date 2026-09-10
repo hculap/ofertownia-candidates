@@ -35,6 +35,8 @@ public sealed class CandidatesApiClient
 
     public Task<HttpResponseMessage> GetHealthAsync() => SendAsync(HttpMethod.Get, "/health");
 
+    public Task<HttpResponseMessage> GetProfileAsync() => SendAsync(HttpMethod.Get, "/candidate/profile");
+
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string uri, object? body = null)
     {
         var request = new HttpRequestMessage(method, uri);
