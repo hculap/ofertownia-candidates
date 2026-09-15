@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using Ofertownia.Candidates.Profiles;
 
 namespace Ofertownia.Candidates;
 
@@ -18,6 +19,31 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
         return await connection.QuerySingleOrDefaultAsync<CandidateRow>(new CommandDefinition(
             $"select {CandidateColumns} from candidates where id = @id and anonymized_at is null",
             new { id },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <summary>
+    /// Saves the profile and marks the candidate as active now. Returns <c>null</c> when the profile
+    /// does not exist or is anonymized.
+    /// </summary>
+    public async Task<CandidateRow?> UpdateProfileAsync(
+        int id, ProfileContent content, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<CandidateRow>(new CommandDefinition(
+            $"""
+            update candidates
+            set first_name = @FirstName, last_name = @LastName, email = @Email, phone = @Phone, city = @City,
+                headline = @Headline, experience = @Experience, skills = @Skills,
+                updated_at = @now, last_activity_at = @now
+            where id = @id and anonymized_at is null
+            returning {CandidateColumns}
+            """,
+            new
+            {
+                id, content.FirstName, content.LastName, content.Email, content.Phone, content.City,
+                content.Headline, content.Experience, content.Skills, now,
+            },
             cancellationToken: cancellationToken));
     }
 }

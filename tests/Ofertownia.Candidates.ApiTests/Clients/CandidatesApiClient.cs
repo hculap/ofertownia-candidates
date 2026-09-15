@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using Ofertownia.Candidates.Contracts;
 
 namespace Ofertownia.Candidates.ApiTests.Clients;
 
@@ -36,6 +37,9 @@ public sealed class CandidatesApiClient
     public Task<HttpResponseMessage> GetHealthAsync() => SendAsync(HttpMethod.Get, "/health");
 
     public Task<HttpResponseMessage> GetProfileAsync() => SendAsync(HttpMethod.Get, "/candidate/profile");
+
+    public Task<HttpResponseMessage> UpdateProfileAsync(ProfileRequest request) =>
+        SendAsync(HttpMethod.Put, "/candidate/profile", request);
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string uri, object? body = null)
     {

@@ -7,6 +7,7 @@ using Ofertownia.Candidates.Api.Endpoints;
 using Ofertownia.Candidates.Api.Handlers;
 using Ofertownia.Candidates.Api.Http;
 using Ofertownia.Candidates.Database;
+using Ofertownia.Candidates.Profiles;
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
 
@@ -25,6 +26,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddDatabaseMigrations();
 
 builder.Services.AddSingleton<CandidatesRepository>();
+builder.Services.AddSingleton<ProfileValidator>();
 
 builder.Services.AddScoped<HealthHandler>();
 builder.Services.AddScoped<ProfileHandler>();
