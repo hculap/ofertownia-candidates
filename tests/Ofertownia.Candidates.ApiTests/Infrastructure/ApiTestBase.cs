@@ -17,6 +17,7 @@ public abstract class ApiTestBase
     protected CandidatesApiClient Api { get; private set; } = null!;
     protected CandidateSteps Candidates { get; private set; } = null!;
     protected FakeTimeProvider Time => Factory.Time;
+    protected CapturedLogs Logs => Factory.Logs;
     protected NpgsqlDataSource Database => Factory.Services.GetRequiredService<NpgsqlDataSource>();
 
     [SetUp]

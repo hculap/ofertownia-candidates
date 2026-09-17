@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Ofertownia.Candidates.ApiTests.Clients;
 using Ofertownia.Candidates.ApiTests.Infrastructure;
 using Ofertownia.Candidates.Contracts;
@@ -83,6 +84,25 @@ public sealed class ProfileUpdateTests : ApiTestBase
         var problem = await response.ReadProblemAsync();
         Assert.That(problem.Errors!.Keys, Is.EquivalentTo(new[] { "firstName", "lastName", "email", "city" }));
         Assert.That((await Candidates.CandidateAsync(2001)).LastName, Is.EqualTo("Wieczorek"));
+    }
+
+    [Test]
+    public async Task Update_logs_request_status_and_failed_rule_without_values()
+    {
+        await Candidates.GivenCandidateAsync(2001);
+
+        await Api.UpdateProfileAsync(NewProfile() with { City = null });
+
+        var started = Logs.Entries.Single(entry => entry.Message == "PUT /candidate/profile started");
+        Assert.That(started.Category, Does.EndWith(".ProfileEndpoints"));
+        Assert.That(started.Level, Is.EqualTo(LogLevel.Information));
+
+        var messages = Logs.Entries.Select(entry => entry.Message).ToList();
+        Assert.That(messages, Has.Some.StartsWith("PUT /candidate/profile finished status=400 elapsed="));
+        Assert.That(messages, Has.Some.EqualTo("rules loaded: Required, MaxLength, PhoneFormat"));
+        Assert.That(messages, Has.Some.EqualTo("Validation failed: field=city rule=Required"));
+        Assert.That(messages, Has.None.Contains("karolina.nowak@example.test"));
+        Assert.That(messages, Has.None.Contains("Nowak"));
     }
 
     [Test]
