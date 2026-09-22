@@ -41,6 +41,11 @@ public sealed class CandidatesApiClient
     public Task<HttpResponseMessage> UpdateProfileAsync(ProfileRequest request) =>
         SendAsync(HttpMethod.Put, "/candidate/profile", request);
 
+    public Task<HttpResponseMessage> GetConsentsAsync() => SendAsync(HttpMethod.Get, "/candidate/consents");
+
+    public Task<HttpResponseMessage> UpdateConsentAsync(ConsentRequest request) =>
+        SendAsync(HttpMethod.Put, "/candidate/consents", request);
+
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string uri, object? body = null)
     {
         var request = new HttpRequestMessage(method, uri);

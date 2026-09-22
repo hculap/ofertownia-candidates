@@ -6,6 +6,7 @@ using Ofertownia.Candidates;
 using Ofertownia.Candidates.Api.Endpoints;
 using Ofertownia.Candidates.Api.Handlers;
 using Ofertownia.Candidates.Api.Http;
+using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Database;
 using Ofertownia.Candidates.Profiles;
 
@@ -26,10 +27,12 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddDatabaseMigrations();
 
 builder.Services.AddSingleton<CandidatesRepository>();
+builder.Services.AddSingleton<ConsentsRepository>();
 builder.Services.AddSingleton<ProfileValidator>();
 
 builder.Services.AddScoped<HealthHandler>();
 builder.Services.AddScoped<ProfileHandler>();
+builder.Services.AddScoped<ConsentsHandler>();
 
 var app = builder.Build();
 
@@ -40,6 +43,7 @@ app.Services.MigrateDatabase();
 
 app.MapHealthEndpoints();
 app.MapProfileEndpoints();
+app.MapConsentsEndpoints();
 
 app.Run();
 

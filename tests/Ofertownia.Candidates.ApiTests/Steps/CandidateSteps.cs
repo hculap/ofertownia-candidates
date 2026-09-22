@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using Ofertownia.Candidates.Consents;
 
 namespace Ofertownia.Candidates.ApiTests.Steps;
 
@@ -62,5 +63,24 @@ public sealed class CandidateSteps(NpgsqlDataSource database, TimeProvider time)
             where id = @id
             """,
             new { id });
+    }
+
+    /// <summary>Sets the current state of one consent (without a history entry).</summary>
+    public async Task GivenConsentAsync(
+        int candidateId, string type, bool granted, DateTimeOffset? changedAt = null)
+    {
+        await using var connection = await database.OpenConnectionAsync();
+        await connection.ExecuteAsync(
+            "insert into consents (candidate_id, type, granted, changed_at) values (@candidateId, @type, @granted, @changedAt)",
+            new { candidateId, type, granted, changedAt = changedAt ?? time.GetUtcNow().AddDays(-30) });
+    }
+
+    public async Task<IReadOnlyList<ConsentRow>> ConsentChangesAsync(int candidateId)
+    {
+        await using var connection = await database.OpenConnectionAsync();
+        var rows = await connection.QueryAsync<ConsentRow>(
+            "select type, granted, changed_at from consent_changes where candidate_id = @candidateId order by id",
+            new { candidateId });
+        return rows.AsList();
     }
 }
