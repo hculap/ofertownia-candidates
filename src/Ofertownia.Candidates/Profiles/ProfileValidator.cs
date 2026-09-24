@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Contracts;
 
 namespace Ofertownia.Candidates.Profiles;
@@ -26,6 +27,7 @@ public sealed partial class ProfileValidator(ILogger<ProfileValidator> logger)
         new("Required", CheckRequired),
         new("MaxLength", CheckMaxLength),
         new("PhoneFormat", CheckPhoneFormat),
+        new("Consents", CheckConsents),
     ];
 
     private static readonly string RuleNames = string.Join(", ", Rules.Select(rule => rule.Name));
@@ -127,6 +129,29 @@ public sealed partial class ProfileValidator(ILogger<ProfileValidator> logger)
         }
     }
 
+    private static IEnumerable<FieldError> CheckConsents(ProfileRequest request)
+    {
+        if (request.Consents is not { } consents)
+        {
+            yield break;
+        }
+
+        if (consents.Any(consent => !ConsentTypes.IsKnown(consent?.Type)))
+        {
+            yield return new FieldError("consents", ConsentTypes.UnknownMessage);
+        }
+
+        if (consents.Any(consent => consent is not null && consent.Granted is null))
+        {
+            yield return new FieldError("consents", ConsentValidator.GrantedRequiredMessage);
+        }
+
+        if (consents.Where(consent => consent?.Type is not null).GroupBy(consent => consent!.Type).Any(type => type.Count() > 1))
+        {
+            yield return new FieldError("consents", "Każdy rodzaj zgody można podać tylko raz.");
+        }
+    }
+
     private static ProfileContent ToContent(ProfileRequest request) => new(
         request.FirstName!,
         request.LastName!,
@@ -135,7 +160,8 @@ public sealed partial class ProfileValidator(ILogger<ProfileValidator> logger)
         request.City!,
         request.Headline,
         request.Experience,
-        (request.Skills ?? []).Where(skill => !string.IsNullOrWhiteSpace(skill)).Select(skill => skill!).ToArray());
+        (request.Skills ?? []).Where(skill => !string.IsNullOrWhiteSpace(skill)).Select(skill => skill!).ToArray(),
+        (request.Consents ?? []).Select(consent => new ConsentChange(consent!.Type!, consent.Granted!.Value)).ToList());
 
     [GeneratedRegex(@"^\+?[0-9]{9,15}$")]
     private static partial Regex PhonePattern();

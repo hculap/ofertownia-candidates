@@ -1,3 +1,5 @@
+using Ofertownia.Candidates.Consents;
+
 namespace Ofertownia.Candidates.Profiles;
 
 /// <summary>Validated profile fields that the candidate can edit.</summary>
@@ -9,4 +11,5 @@ public sealed record ProfileContent(
     string City,
     string? Headline,
     string? Experience,
-    string[] Skills);
+    string[] Skills,
+    IReadOnlyList<ConsentChange> Consents);

@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Profiles;
 
 namespace Ofertownia.Candidates;
@@ -23,14 +24,15 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
-    /// Saves the profile and marks the candidate as active now. Returns <c>null</c> when the profile
-    /// does not exist or is anonymized.
+    /// Saves the profile together with the consents sent with it and marks the candidate as active now.
+    /// Returns <c>null</c> when the profile does not exist or is anonymized.
     /// </summary>
     public async Task<CandidateRow?> UpdateProfileAsync(
         int id, ProfileContent content, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        return await connection.QuerySingleOrDefaultAsync<CandidateRow>(new CommandDefinition(
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var updated = await connection.QuerySingleOrDefaultAsync<CandidateRow>(new CommandDefinition(
             $"""
             update candidates
             set first_name = @FirstName, last_name = @LastName, email = @Email, phone = @Phone, city = @City,
@@ -44,6 +46,19 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
                 id, content.FirstName, content.LastName, content.Email, content.Phone, content.City,
                 content.Headline, content.Experience, content.Skills, now,
             },
+            transaction,
             cancellationToken: cancellationToken));
+        if (updated is null)
+        {
+            return null;
+        }
+
+        foreach (var consent in content.Consents)
+        {
+            await ConsentsRepository.ApplyAsync(connection, transaction, id, consent, now, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return updated;
     }
 }

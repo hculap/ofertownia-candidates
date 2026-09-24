@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Contracts;
 using Ofertownia.Candidates.Profiles;
 
@@ -150,6 +151,52 @@ public sealed class ProfileValidatorTests
         var skills = Enumerable.Range(1, 21).Select(i => $"Umiejętność {i}").ToArray();
 
         AssertSingleError(ValidRequest() with { Skills = skills }, "skills", "Można podać najwyżej 20 umiejętności.");
+    }
+
+    [Test]
+    public void Consents_are_optional_and_passed_on()
+    {
+        var request = ValidRequest() with
+        {
+            Consents = [new ConsentRequest { Type = "future_recruitment", Granted = true }],
+        };
+
+        var valid = _validator.TryValidate(request, out var content, out _);
+
+        Assert.That(valid, Is.True);
+        Assert.That(content!.Consents, Is.EqualTo(new[] { new ConsentChange("future_recruitment", true) }));
+    }
+
+    [Test]
+    public void Unknown_consent_type_is_rejected()
+    {
+        var request = ValidRequest() with { Consents = [new ConsentRequest { Type = "newsletter", Granted = true }] };
+
+        AssertSingleError(request, "consents",
+            "Nieznany rodzaj zgody. Dozwolone wartości: current_recruitment, future_recruitment.");
+    }
+
+    [Test]
+    public void Repeated_consent_type_is_rejected()
+    {
+        var request = ValidRequest() with
+        {
+            Consents =
+            [
+                new ConsentRequest { Type = "current_recruitment", Granted = true },
+                new ConsentRequest { Type = "current_recruitment", Granted = true },
+            ],
+        };
+
+        AssertSingleError(request, "consents", "Każdy rodzaj zgody można podać tylko raz.");
+    }
+
+    [Test]
+    public void Consent_without_value_is_rejected()
+    {
+        var request = ValidRequest() with { Consents = [new ConsentRequest { Type = "current_recruitment" }] };
+
+        AssertSingleError(request, "consents", "Wartość zgody jest wymagana.");
     }
 
     private void AssertSingleError(ProfileRequest request, string field, string message)

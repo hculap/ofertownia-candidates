@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using Ofertownia.Candidates.ApiTests.Clients;
 using Ofertownia.Candidates.ApiTests.Infrastructure;
+using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Contracts;
 
 namespace Ofertownia.Candidates.ApiTests;
@@ -87,6 +88,55 @@ public sealed class ProfileUpdateTests : ApiTestBase
     }
 
     [Test]
+    public async Task Update_applies_consents_sent_with_profile()
+    {
+        await Candidates.GivenCandidateAsync(2001);
+        await Candidates.GivenConsentAsync(2001, ConsentTypes.FutureRecruitment, granted: true);
+
+        var response = await Api.UpdateProfileAsync(NewProfile() with
+        {
+            Consents =
+            [
+                new ConsentRequest { Type = "current_recruitment", Granted = true },
+                new ConsentRequest { Type = "future_recruitment", Granted = false },
+            ],
+        });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var consents = await (await Api.GetConsentsAsync()).ReadJsonAsync<ConsentListResponse>();
+        Assert.That(consents.Items, Is.EqualTo(new[]
+        {
+            new ConsentItem { Type = "current_recruitment", Granted = true, ChangedAt = Time.GetUtcNow() },
+            new ConsentItem { Type = "future_recruitment", Granted = false, ChangedAt = Time.GetUtcNow() },
+        }));
+        Assert.That(await Candidates.ConsentChangesAsync(2001), Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Update_with_repeated_consent_type_returns_400_and_changes_nothing()
+    {
+        await Candidates.GivenCandidateAsync(2001);
+
+        var response = await Api.UpdateProfileAsync(NewProfile() with
+        {
+            Consents =
+            [
+                new ConsentRequest { Type = "current_recruitment", Granted = true },
+                new ConsentRequest { Type = "current_recruitment", Granted = false },
+            ],
+        });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var problem = await response.ReadProblemAsync();
+        Assert.That(problem.Errors, Is.EqualTo(new Dictionary<string, string[]>
+        {
+            ["consents"] = ["Każdy rodzaj zgody można podać tylko raz."],
+        }));
+        Assert.That(await Candidates.ConsentChangesAsync(2001), Is.Empty);
+        Assert.That((await Candidates.CandidateAsync(2001)).LastName, Is.EqualTo("Wieczorek"));
+    }
+
+    [Test]
     public async Task Update_logs_request_status_and_failed_rule_without_values()
     {
         await Candidates.GivenCandidateAsync(2001);
@@ -99,7 +149,7 @@ public sealed class ProfileUpdateTests : ApiTestBase
 
         var messages = Logs.Entries.Select(entry => entry.Message).ToList();
         Assert.That(messages, Has.Some.StartsWith("PUT /candidate/profile finished status=400 elapsed="));
-        Assert.That(messages, Has.Some.EqualTo("rules loaded: Required, MaxLength, PhoneFormat"));
+        Assert.That(messages, Has.Some.EqualTo("rules loaded: Required, MaxLength, PhoneFormat, Consents"));
         Assert.That(messages, Has.Some.EqualTo("Validation failed: field=city rule=Required"));
         Assert.That(messages, Has.None.Contains("karolina.nowak@example.test"));
         Assert.That(messages, Has.None.Contains("Nowak"));

@@ -11,4 +11,7 @@ public sealed record ProfileRequest
     public string? Headline { get; init; }
     public string? Experience { get; init; }
     public IReadOnlyList<string?>? Skills { get; init; }
+
+    /// <summary>Optional consent changes saved together with the profile.</summary>
+    public IReadOnlyList<ConsentRequest?>? Consents { get; init; }
 }
