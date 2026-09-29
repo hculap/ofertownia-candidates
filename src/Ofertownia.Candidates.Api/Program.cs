@@ -33,6 +33,7 @@ builder.Services.AddSingleton<ProfileValidator>();
 builder.Services.AddScoped<HealthHandler>();
 builder.Services.AddScoped<ProfileHandler>();
 builder.Services.AddScoped<ConsentsHandler>();
+builder.Services.AddScoped<InternalHandler>();
 
 var app = builder.Build();
 
@@ -44,6 +45,7 @@ app.Services.MigrateDatabase();
 app.MapHealthEndpoints();
 app.MapProfileEndpoints();
 app.MapConsentsEndpoints();
+app.MapInternalEndpoints();
 
 app.Run();
 

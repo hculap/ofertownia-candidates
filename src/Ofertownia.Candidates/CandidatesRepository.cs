@@ -23,6 +23,15 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
             cancellationToken: cancellationToken));
     }
 
+    public async Task<CandidateSummaryRow?> FindSummaryAsync(int id, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<CandidateSummaryRow>(new CommandDefinition(
+            "select id, first_name, last_name, city, anonymized_at from candidates where id = @id",
+            new { id },
+            cancellationToken: cancellationToken));
+    }
+
     /// <summary>
     /// Saves the profile together with the consents sent with it and marks the candidate as active now.
     /// Returns <c>null</c> when the profile does not exist or is anonymized.
