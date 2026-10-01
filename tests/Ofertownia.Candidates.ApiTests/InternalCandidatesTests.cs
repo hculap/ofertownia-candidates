@@ -41,6 +41,56 @@ public sealed class InternalCandidatesTests : ApiTestBase
     }
 
     [Test]
+    public async Task Summaries_return_existing_candidates_once_ordered_by_id()
+    {
+        await Candidates.GivenCandidateAsync(2001, firstName: "Karolina", lastName: "Wieczorek", city: "Warszawa");
+        await Candidates.GivenCandidateAsync(2002, firstName: "Justyna", lastName: "Krajewska", city: "Kraków");
+        await Candidates.GivenAnonymizedCandidateAsync(2004);
+
+        var response = await Api.ListSummariesAsync([2004, 9999, 2002, 2001, 2002]);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var summaries = await response.ReadJsonAsync<CandidateSummariesResponse>();
+        Assert.That(summaries.Items, Is.EqualTo(new[]
+        {
+            new CandidateSummaryResponse { Id = 2001, DisplayName = "Karolina Wieczorek", City = "Warszawa", Anonymized = false },
+            new CandidateSummaryResponse { Id = 2002, DisplayName = "Justyna Krajewska", City = "Kraków", Anonymized = false },
+            new CandidateSummaryResponse { Id = 2004, DisplayName = "Kandydat zanonimizowany", City = null, Anonymized = true },
+        }));
+    }
+
+    [Test]
+    public async Task Summaries_of_empty_list_are_empty()
+    {
+        var summaries = await (await Api.ListSummariesAsync([])).ReadJsonAsync<CandidateSummariesResponse>();
+
+        Assert.That(summaries.Items, Is.Empty);
+    }
+
+    [Test]
+    public async Task Summaries_accept_500_ids_and_reject_more()
+    {
+        var accepted = await Api.ListSummariesAsync(Enumerable.Range(2001, 500).ToList());
+        var rejected = await Api.ListSummariesAsync(Enumerable.Range(2001, 501).ToList());
+
+        Assert.That(accepted.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(rejected.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var problem = await rejected.ReadProblemAsync();
+        Assert.That(problem.Errors, Is.EqualTo(new Dictionary<string, string[]>
+        {
+            ["ids"] = ["Można podać najwyżej 500 identyfikatorów."],
+        }));
+    }
+
+    [Test]
+    public async Task Summaries_without_ids_return_400()
+    {
+        var response = await Api.ListSummariesAsync(null);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
     public async Task Summary_of_unknown_candidate_returns_404()
     {
         var response = await Api.GetSummaryAsync(9999);

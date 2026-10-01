@@ -1,4 +1,5 @@
 using Ofertownia.Candidates.Api.Handlers;
+using Ofertownia.Candidates.Contracts;
 
 namespace Ofertownia.Candidates.Api.Endpoints;
 
@@ -11,6 +12,10 @@ public static class InternalEndpoints
 
         internalApi.MapGet("/{id:int}/summary",
             (int id, InternalHandler handler, CancellationToken ct) => handler.GetSummaryAsync(id, ct));
+
+        internalApi.MapPost("/summaries",
+            (CandidateSummariesRequest request, InternalHandler handler, CancellationToken ct) =>
+                handler.ListSummariesAsync(request, ct));
 
         return app;
     }

@@ -32,6 +32,23 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
             cancellationToken: cancellationToken));
     }
 
+    /// <summary>Summaries of the candidates that exist, ordered by id, in one query.</summary>
+    public async Task<IReadOnlyList<CandidateSummaryRow>> ListSummariesAsync(
+        IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<CandidateSummaryRow>(new CommandDefinition(
+            """
+            select id, first_name, last_name, city, anonymized_at
+            from candidates
+            where id = any(@ids)
+            order by id
+            """,
+            new { ids = ids.Distinct().ToArray() },
+            cancellationToken: cancellationToken));
+        return rows.AsList();
+    }
+
     /// <summary>
     /// Saves the profile together with the consents sent with it and marks the candidate as active now.
     /// Returns <c>null</c> when the profile does not exist or is anonymized.
