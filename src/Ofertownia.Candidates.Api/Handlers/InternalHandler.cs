@@ -32,6 +32,22 @@ public sealed class InternalHandler(CandidatesRepository candidates)
         return TypedResults.Ok(new CandidateSummariesResponse { Items = rows.Select(ToSummary).ToList() });
     }
 
+    public async Task<IResult> GetContactAsync(int id, CancellationToken cancellationToken)
+    {
+        var row = await candidates.FindContactAsync(id, cancellationToken);
+        if (row is null)
+        {
+            return ApiProblems.NotFound(CandidateNotFound);
+        }
+
+        return TypedResults.Ok(new CandidateContactResponse
+        {
+            CandidateId = row.CandidateId,
+            Email = row.VisibleEmail,
+            ConsentActive = row.ConsentActive,
+        });
+    }
+
     private static CandidateSummaryResponse ToSummary(CandidateSummaryRow row) => new()
     {
         Id = row.Id,

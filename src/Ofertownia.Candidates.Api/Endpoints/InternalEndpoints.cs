@@ -17,6 +17,9 @@ public static class InternalEndpoints
             (CandidateSummariesRequest request, InternalHandler handler, CancellationToken ct) =>
                 handler.ListSummariesAsync(request, ct));
 
+        internalApi.MapGet("/{id:int}/contact",
+            (int id, InternalHandler handler, CancellationToken ct) => handler.GetContactAsync(id, ct));
+
         return app;
     }
 }

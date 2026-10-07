@@ -49,6 +49,20 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
         return rows.AsList();
     }
 
+    public async Task<CandidateContactRow?> FindContactAsync(int id, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<CandidateContactRow>(new CommandDefinition(
+            """
+            select c.id as candidate_id, c.email, c.anonymized_at, coalesce(s.granted, false) as consent_active
+            from candidates c
+            left join consents s on s.candidate_id = c.id and s.type = @consentType
+            where c.id = @id
+            """,
+            new { id, consentType = ConsentTypes.CurrentRecruitment },
+            cancellationToken: cancellationToken));
+    }
+
     /// <summary>
     /// Saves the profile together with the consents sent with it and marks the candidate as active now.
     /// Returns <c>null</c> when the profile does not exist or is anonymized.

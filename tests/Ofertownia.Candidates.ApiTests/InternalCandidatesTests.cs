@@ -1,6 +1,7 @@
 using System.Net;
 using Ofertownia.Candidates.ApiTests.Clients;
 using Ofertownia.Candidates.ApiTests.Infrastructure;
+using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Contracts;
 
 namespace Ofertownia.Candidates.ApiTests;
@@ -88,6 +89,65 @@ public sealed class InternalCandidatesTests : ApiTestBase
         var response = await Api.ListSummariesAsync(null);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task Contact_returns_email_when_current_recruitment_consent_is_granted()
+    {
+        await Candidates.GivenCandidateAsync(2001, email: "karolina.wieczorek@example.test");
+        await Candidates.GivenConsentAsync(2001, ConsentTypes.CurrentRecruitment, granted: true);
+
+        var response = await Api.GetContactAsync(2001);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await response.ReadJsonAsync<CandidateContactResponse>(), Is.EqualTo(new CandidateContactResponse
+        {
+            CandidateId = 2001,
+            Email = "karolina.wieczorek@example.test",
+            ConsentActive = true,
+        }));
+    }
+
+    [Test]
+    public async Task Contact_hides_email_when_consent_is_withdrawn()
+    {
+        await Candidates.GivenCandidateAsync(2003);
+        await Candidates.GivenConsentAsync(2003, ConsentTypes.CurrentRecruitment, granted: false);
+        await Candidates.GivenConsentAsync(2003, ConsentTypes.FutureRecruitment, granted: true);
+
+        var contact = await (await Api.GetContactAsync(2003)).ReadJsonAsync<CandidateContactResponse>();
+
+        Assert.That(contact, Is.EqualTo(new CandidateContactResponse { CandidateId = 2003, Email = null, ConsentActive = false }));
+    }
+
+    [Test]
+    public async Task Contact_hides_email_when_consent_was_never_given()
+    {
+        await Candidates.GivenCandidateAsync(2001);
+
+        var contact = await (await Api.GetContactAsync(2001)).ReadJsonAsync<CandidateContactResponse>();
+
+        Assert.That(contact.Email, Is.Null);
+        Assert.That(contact.ConsentActive, Is.False);
+    }
+
+    [Test]
+    public async Task Contact_of_anonymized_candidate_has_no_email()
+    {
+        await Candidates.GivenAnonymizedCandidateAsync(2004);
+        await Candidates.GivenConsentAsync(2004, ConsentTypes.CurrentRecruitment, granted: true);
+
+        var contact = await (await Api.GetContactAsync(2004)).ReadJsonAsync<CandidateContactResponse>();
+
+        Assert.That(contact, Is.EqualTo(new CandidateContactResponse { CandidateId = 2004, Email = null, ConsentActive = true }));
+    }
+
+    [Test]
+    public async Task Contact_of_unknown_candidate_returns_404()
+    {
+        var response = await Api.GetContactAsync(9999);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]

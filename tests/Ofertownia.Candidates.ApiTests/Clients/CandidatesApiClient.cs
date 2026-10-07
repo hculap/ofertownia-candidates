@@ -51,6 +51,8 @@ public sealed class CandidatesApiClient
     public Task<HttpResponseMessage> ListSummariesAsync(IReadOnlyList<int>? ids) =>
         SendAsync(HttpMethod.Post, "/internal/candidates/summaries", new CandidateSummariesRequest { Ids = ids });
 
+    public Task<HttpResponseMessage> GetContactAsync(int id) => SendAsync(HttpMethod.Get, $"/internal/candidates/{id}/contact");
+
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string uri, object? body = null)
     {
         var request = new HttpRequestMessage(method, uri);
