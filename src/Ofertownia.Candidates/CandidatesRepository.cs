@@ -7,6 +7,8 @@ namespace Ofertownia.Candidates;
 
 public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
 {
+    public const string AnonymousFirstName = "Anonim";
+
     private const string CandidateColumns =
         """
         id, first_name, last_name, email, phone, city, headline, experience, skills,
@@ -60,6 +62,25 @@ public sealed class CandidatesRepository(NpgsqlDataSource dataSource)
             where c.id = @id
             """,
             new { id, consentType = ConsentTypes.CurrentRecruitment },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <summary>
+    /// Anonymizes every profile that is not anonymized yet and was last active before
+    /// <paramref name="inactiveBefore"/>. Returns the number of anonymized profiles.
+    /// </summary>
+    public async Task<int> AnonymizeInactiveAsync(
+        DateTimeOffset inactiveBefore, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        return await connection.ExecuteAsync(new CommandDefinition(
+            """
+            update candidates
+            set first_name = @anonymousFirstName, last_name = '', email = null, phone = null, city = null,
+                headline = null, experience = null, skills = '{}', anonymized_at = @now, updated_at = @now
+            where anonymized_at is null and last_activity_at < @inactiveBefore
+            """,
+            new { inactiveBefore, now, anonymousFirstName = AnonymousFirstName },
             cancellationToken: cancellationToken));
     }
 

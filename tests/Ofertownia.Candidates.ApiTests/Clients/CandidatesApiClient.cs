@@ -53,6 +53,8 @@ public sealed class CandidatesApiClient
 
     public Task<HttpResponseMessage> GetContactAsync(int id) => SendAsync(HttpMethod.Get, $"/internal/candidates/{id}/contact");
 
+    public Task<HttpResponseMessage> RunRetentionAsync() => SendAsync(HttpMethod.Post, "/admin/retention/run");
+
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string uri, object? body = null)
     {
         var request = new HttpRequestMessage(method, uri);

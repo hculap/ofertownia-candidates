@@ -9,6 +9,7 @@ using Ofertownia.Candidates.Api.Http;
 using Ofertownia.Candidates.Consents;
 using Ofertownia.Candidates.Database;
 using Ofertownia.Candidates.Profiles;
+using Ofertownia.Candidates.Retention;
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
 
@@ -30,10 +31,14 @@ builder.Services.AddSingleton<CandidatesRepository>();
 builder.Services.AddSingleton<ConsentsRepository>();
 builder.Services.AddSingleton<ProfileValidator>();
 
+builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection(RetentionOptions.SectionName));
+builder.Services.AddScoped<ProfileRetention>();
+
 builder.Services.AddScoped<HealthHandler>();
 builder.Services.AddScoped<ProfileHandler>();
 builder.Services.AddScoped<ConsentsHandler>();
 builder.Services.AddScoped<InternalHandler>();
+builder.Services.AddScoped<RetentionHandler>();
 
 var app = builder.Build();
 
@@ -46,6 +51,7 @@ app.MapHealthEndpoints();
 app.MapProfileEndpoints();
 app.MapConsentsEndpoints();
 app.MapInternalEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();
 
