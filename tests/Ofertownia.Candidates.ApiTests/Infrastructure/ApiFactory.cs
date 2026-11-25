@@ -19,6 +19,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Database", PostgresContainer.ConnectionString);
+        builder.UseSetting("Seed:Enabled", "false");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
 
         // The console keeps Warning and above; captured logs see everything, so tests can check log lines.
