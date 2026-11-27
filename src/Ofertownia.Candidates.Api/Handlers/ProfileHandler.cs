@@ -14,8 +14,7 @@ public sealed class ProfileHandler(
 {
     private const string ProfileNotFound = "Nie znaleziono profilu kandydata.";
 
-    // Start and end of the request are logged under the category of the route mapping,
-    // so the whole request can be followed with one category filter.
+    // Start and end of the request are logged under the category of the route mapping (ProfileEndpoints).
     private readonly ILogger _requestLogger = loggerFactory.CreateLogger(typeof(ProfileEndpoints));
 
     public async Task<IResult> GetAsync(DemoCandidate candidate, CancellationToken cancellationToken)
