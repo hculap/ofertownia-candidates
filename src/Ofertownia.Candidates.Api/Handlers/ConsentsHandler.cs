@@ -6,12 +6,13 @@ namespace Ofertownia.Candidates.Api.Handlers;
 
 public sealed class ConsentsHandler(ConsentsRepository consents, TimeProvider time, ILogger<ConsentsHandler> logger)
 {
+    private const string CandidateNotFound = "Nie znaleziono kandydata.";
     private const string ProfileNotFound = "Nie znaleziono profilu kandydata.";
 
     public async Task<IResult> GetAsync(DemoCandidate candidate, CancellationToken cancellationToken)
     {
-        var rows = await consents.ListForActiveCandidateAsync(candidate.CandidateId, cancellationToken);
-        return rows is null ? ApiProblems.NotFound(ProfileNotFound) : TypedResults.Ok(ToResponse(rows));
+        var rows = await consents.ListForCandidateAsync(candidate.CandidateId, cancellationToken);
+        return rows is null ? ApiProblems.NotFound(CandidateNotFound) : TypedResults.Ok(ToResponse(rows));
     }
 
     public async Task<IResult> UpdateAsync(

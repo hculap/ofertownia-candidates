@@ -6,13 +6,17 @@ namespace Ofertownia.Candidates.Consents;
 public sealed class ConsentsRepository(NpgsqlDataSource dataSource)
 {
     /// <summary>
-    /// Saved consents of the candidate. Returns <c>null</c> when the profile does not exist or is anonymized.
+    /// Saved consents of the candidate, also of an anonymized profile. Returns <c>null</c> when the candidate
+    /// does not exist.
     /// </summary>
-    public async Task<IReadOnlyList<ConsentRow>?> ListForActiveCandidateAsync(
-        int candidateId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ConsentRow>?> ListForCandidateAsync(int candidateId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        if (!await IsActiveAsync(connection, null, candidateId, lockRow: false, cancellationToken))
+        var exists = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "select exists (select 1 from candidates where id = @candidateId)",
+            new { candidateId },
+            cancellationToken: cancellationToken));
+        if (!exists)
         {
             return null;
         }
@@ -28,7 +32,7 @@ public sealed class ConsentsRepository(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        if (!await IsActiveAsync(connection, transaction, candidateId, lockRow: true, cancellationToken))
+        if (!await LockActiveCandidateAsync(connection, transaction, candidateId, cancellationToken))
         {
             return null;
         }
@@ -85,17 +89,15 @@ public sealed class ConsentsRepository(NpgsqlDataSource dataSource)
         return true;
     }
 
-    /// <summary>Whether the profile exists and is not anonymized; with <paramref name="lockRow"/> the row stays locked until commit.</summary>
-    private static async Task<bool> IsActiveAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction? transaction,
-        int candidateId,
-        bool lockRow,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// Whether the profile exists and is not anonymized. The candidate row stays locked until the transaction
+    /// ends, so changes of one candidate's consents do not overlap.
+    /// </summary>
+    private static async Task<bool> LockActiveCandidateAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, int candidateId, CancellationToken cancellationToken)
     {
-        var sql = "select id from candidates where id = @candidateId and anonymized_at is null";
         var id = await connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition(
-            lockRow ? sql + " for update" : sql,
+            "select id from candidates where id = @candidateId and anonymized_at is null for update",
             new { candidateId },
             transaction,
             cancellationToken: cancellationToken));

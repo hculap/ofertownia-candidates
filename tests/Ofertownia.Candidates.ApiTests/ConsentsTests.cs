@@ -107,17 +107,41 @@ public sealed class ConsentsTests : ApiTestBase
     }
 
     [Test]
-    public async Task Consents_of_anonymized_profile_return_404()
+    public async Task Consents_of_anonymized_profile_return_saved_state()
+    {
+        var changedAt = Time.GetUtcNow().AddDays(-40);
+        await Candidates.GivenAnonymizedCandidateAsync(2004);
+        await Candidates.GivenConsentAsync(2004, ConsentTypes.CurrentRecruitment, granted: true, changedAt);
+
+        var response = await Api.AsCandidate(2004).GetConsentsAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var consents = await response.ReadJsonAsync<ConsentListResponse>();
+        Assert.That(consents.Items[0], Is.EqualTo(
+            new ConsentItem { Type = "current_recruitment", Granted = true, ChangedAt = changedAt }));
+    }
+
+    [Test]
+    public async Task Changing_consent_of_anonymized_profile_returns_404()
     {
         await Candidates.GivenAnonymizedCandidateAsync(2004);
-        var api = Api.AsCandidate(2004);
 
-        var get = await api.GetConsentsAsync();
-        var put = await api.UpdateConsentAsync(new ConsentRequest { Type = "current_recruitment", Granted = true });
+        var response = await Api.AsCandidate(2004)
+            .UpdateConsentAsync(new ConsentRequest { Type = "current_recruitment", Granted = true });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await Candidates.ConsentChangesAsync(2004), Is.Empty);
+    }
+
+    [Test]
+    public async Task Consents_of_unknown_candidate_return_404()
+    {
+        var get = await Api.AsCandidate(9999).GetConsentsAsync();
+        var put = await Api.AsCandidate(9999)
+            .UpdateConsentAsync(new ConsentRequest { Type = "current_recruitment", Granted = true });
 
         Assert.That(get.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(put.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That(await Candidates.ConsentChangesAsync(2004), Is.Empty);
     }
 
     [Test]
